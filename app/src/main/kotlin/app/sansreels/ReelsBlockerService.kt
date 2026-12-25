@@ -37,9 +37,9 @@ class ReelsBlockerService : AccessibilityService() {
     private lateinit var settingsCover: TextCover
     private val overlays get() = listOf(iconMask, reelCover, shield, exploreCover, feedCover, settingsCover)
 
-    private lateinit var feedTime: FeedTime
-    /** Dernière fois que le fil des suivis était à l'écran ; 0 s'il n'y est plus. */
-    private var feedSeenAt = 0L
+    private lateinit var reelsTime: ReelsTime
+    /** Dernière fois qu'un réel décompté était à l'écran ; 0 s'il n'y en a plus. */
+    private var reelSeenAt = 0L
     /** On attend le menu d'Instagram pour y toucher « Suivi(e) », jusqu'à cette heure ; 0 si on n'attend rien. */
     private var menuDeadline = 0L
     private var menuFailed = false
@@ -60,7 +60,7 @@ class ReelsBlockerService : AccessibilityService() {
         feedCover = TextCover(this, R.drawable.ic_video_off, R.string.feed_hidden, dark = false).apply { onButton(::askFollowing) }
         settingsCover = TextCover(this, R.drawable.ic_lock, R.string.settings_protected, dark = false)
         lock = lock()
-        feedTime = feedTime()
+        reelsTime = reelsTime()
         schedule(0)
     }
 
@@ -77,7 +77,7 @@ class ReelsBlockerService : AccessibilityService() {
         main.removeCallbacksAndMessages(null)
         if (::iconMask.isInitialized) {
             overlays.forEach(Overlay::hide)
-            feedTime.save()
+            reelsTime.save()
             background.shutdown()
         }
         super.onDestroy()
@@ -112,8 +112,9 @@ class ReelsBlockerService : AccessibilityService() {
         val instagram = roots.firstOrNull { it.second.packageName == INSTAGRAM && !it.second.isMenu() }.takeUnless { paused }
         val shorts = youtube?.let { (window, root) -> shortsPlayer(root, windows.above(window)) }
         act(youtubeGuard.decide(shorts != null, false, lastEvaluation), null)
+        if (instagram == null) countReels(false)
         val reel = instagram?.let { (window, root) -> handleInstagram(root, windows.above(window)) }
-        val feed = instagram?.let { (window, root) -> feedOnScreen(root, windows.above(window)) }.takeIf { reel == null }
+        val feed = instagram?.let { (window, root) -> feedOnScreen(root, windows.above(window)) }.takeIf { reel == null && reelSeenAt == 0L }
         pickFollowing(menu)
         if (menu != null) keepCovers(menu) else handleFeed(feed)
         if (instagram != null && iconMask.shown) iconMaskedAt = lastEvaluation
@@ -167,31 +168,30 @@ class ReelsBlockerService : AccessibilityService() {
         return if (covered) null else Feed(chosen, area)
     }
 
-    /** « Pour vous » est toujours caché ; « Suivi(e) » l'est quand le temps du jour est passé. */
+    /** Seul « Pour vous » est caché : le fil des suivis reste toujours ouvert. */
     private fun handleFeed(feed: Feed?) {
-        val scrolling = feed?.chosen == true && getSystemService(PowerManager::class.java).isInteractive
-        if (scrolling && feedSeenAt > 0) feedTime.spend((lastEvaluation - feedSeenAt).coerceAtMost(MAX_FEED_STEP_MS))
-        if (!scrolling && feedSeenAt > 0) feedTime.save()
-        feedSeenAt = if (scrolling) lastEvaluation else 0
         if (feed?.chosen == true) menuFailed = false
-
-        val left = feedTime.left
-        if (feed == null || feed.chosen && left > 0) {
+        if (feed == null || feed.chosen) {
             feedCover.hide()
             return
         }
-        when {
-            left == 0L -> feedCover.say(getString(if (feedTime.minutes == 0) R.string.feed_hidden else R.string.feed_over), null)
-            menuFailed -> feedCover.say(getString(R.string.feed_manual), null)
-            else -> feedCover.say(getString(R.string.feed_hidden), getString(R.string.feed_open, (left + 59_999) / 60_000))
-        }
+        if (menuFailed) feedCover.say(getString(R.string.feed_manual), null)
+        else feedCover.say(getString(R.string.feed_hidden), getString(R.string.feed_open))
         feedCover.show(feed.area)
         feedCoveredAt = lastEvaluation
     }
 
+    /** Décompte le temps du jour tant qu'un réel est regardé, écran allumé. */
+    private fun countReels(watching: Boolean) {
+        val counting = watching && getSystemService(PowerManager::class.java).isInteractive
+        if (counting && reelSeenAt > 0) reelsTime.spend((lastEvaluation - reelSeenAt).coerceAtMost(MAX_REEL_STEP_MS))
+        if (!counting && reelSeenAt > 0) reelsTime.save()
+        reelSeenAt = if (counting) lastEvaluation else 0
+    }
+
     /** Instagram est illisible le temps que son menu s'ouvre, et nos caches ont pu être retirés : on les remet. */
     private fun keepCovers(menu: AccessibilityNodeInfo) {
-        if (iconMask.shown || lastEvaluation - iconMaskedAt < MENU_OPENING_MS) {
+        if (reelsTime.left == 0L && (iconMask.shown || lastEvaluation - iconMaskedAt < MENU_OPENING_MS)) {
             iconMaskedAt = lastEvaluation
             iconMask.restore()
         }
@@ -283,7 +283,7 @@ class ReelsBlockerService : AccessibilityService() {
         return page.takeIf { blocked }
     }
 
-    /** Renvoie la zone du réel à cacher, s'il y en a un. */
+    /** Renvoie la zone du réel à cacher, s'il y en a un. Tant qu'il reste du temps, les réels sont ouverts et décomptés. */
     private fun handleInstagram(root: AccessibilityNodeInfo, above: List<AccessibilityWindowInfo>): Rect? {
         val screen = root.bounds()
         val tab = root.byId("clips_tab")
@@ -302,13 +302,14 @@ class ReelsBlockerService : AccessibilityService() {
         // « Retour » irait à ce qui est posé devant, pas à Instagram.
         val reachable = viewer?.takeUnless { above.cover(it.centerX(), it.centerY()) }
         if (reachable != null && shared) shield.show(reachable) else shield.hide()
-        val blocked = reachable.takeUnless { shared }
-        act(
-            instagramGuard.decide(blocked != null, tabSelected && !above.cover(screen.centerX(), screen.centerY()), lastEvaluation),
-            root.byId("feed_tab"),
-        )
-        hideExplore(root, screen, above)
-        maskIcon(tab, above)
+        val allowed = reelsTime.left > 0
+        val watching = allowed && reachable != null && !shared
+        countReels(watching)
+        val blocked = reachable.takeUnless { shared || allowed }
+        val onReelsTab = !allowed && tabSelected && !above.cover(screen.centerX(), screen.centerY())
+        act(instagramGuard.decide(blocked != null, onReelsTab, lastEvaluation), root.byId("feed_tab"))
+        if (watching) exploreCover.hide() else hideExplore(root, screen, above)
+        if (allowed) iconMask.hide() else maskIcon(tab, above)
         return blocked
     }
 
@@ -442,7 +443,7 @@ class ReelsBlockerService : AccessibilityService() {
         const val MAX_NODES = 1500
         const val RECHECK_MS = 1_000L
         const val RECHECK_COVER_MS = 200L
-        const val MAX_FEED_STEP_MS = 2_000L // au-delà, le service dormait : ce n'était pas du défilement
+        const val MAX_REEL_STEP_MS = 2_000L // au-delà, le service dormait : aucun réel n'était regardé
         const val MENU_WAIT_MS = 3_000L
         const val MENU_OPENING_MS = 8_000L
         const val MIN_SAMPLE_MS = 1_200L // Android refuse plus d'une capture par seconde

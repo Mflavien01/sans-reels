@@ -3,8 +3,8 @@
 App Android gratuite pour garder Instagram sans les réels, et arrêter de scroller. Elle fonctionne par-dessus l'app
 Instagram officielle : rien à modifier, pas de root, et **aucune permission, pas même Internet**.
 
-*Free Android app (UI in French) that removes Reels from the official Instagram app, hides the "For you" feed, limits the
-"Following" feed to a few minutes a day, and can be locked with a code chosen by someone you trust. No root, no
+*Free Android app (UI in French) that blocks Reels in the official Instagram app (with an optional daily
+allowance), hides the "For you" feed, keeps the "Following" feed open, and can be locked with a code chosen by someone you trust. No root, no
 Internet permission.*
 
 ![Le fil masqué dans un faux Instagram de test, l'écran verrouillé et les réglages](docs/apercu.png)
@@ -13,16 +13,16 @@ Internet permission.*
 
 | Où | Ce qui change |
 | --- | --- |
-| Icône Réels | Cachée, et l'emplacement ne réagit plus |
-| Réels | Refermés dès l'ouverture |
+| Réels | 15 min par jour, réglable : aucun, 5, 15, 30 ou 60 min. Ensuite, ils se referment dès l'ouverture |
+| Icône Réels | Cachée quand il ne reste plus de temps, et l'emplacement ne réagit plus |
 | Fil « Pour vous » | Masqué ; un bouton ouvre le fil des comptes suivis |
-| Fil des suivis | 15 min par jour, réglable : aucun, 5, 15, 30 ou 60 min |
-| Réel reçu en message | Se regarde seul, sans passer au suivant |
+| Fil des suivis | Toujours ouvert, sans limite |
+| Réel reçu en message | Se regarde seul, sans passer au suivant ; non décompté |
 | Page Explorer | Grille masquée, la recherche reste |
 | Stories, messages, profils | Inchangés |
 | YouTube et navigateurs courants | Shorts et pages Réels refermés |
 
-Les vidéos publiées par les comptes suivis restent visibles dans le fil des suivis, pendant le temps accordé.
+Les vidéos publiées par les comptes suivis restent visibles dans le fil des suivis.
 
 ## Installer
 

@@ -5,14 +5,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class FeedTimeTest {
+class ReelsTimeTest {
     private val data = mutableMapOf<String, String>()
     private val store = object : Store {
         override fun get(key: String) = data[key]
         override fun put(key: String, value: String?) { if (value == null) data.remove(key) else data[key] = value }
     }
     private var today = 100L
-    private val time = FeedTime(store) { today }
+    private val time = ReelsTime(store) { today }
     private val minute = 60_000L
 
     @Test fun `quinze minutes par défaut, qui s'épuisent`() {
@@ -27,7 +27,7 @@ class FeedTimeTest {
         repeat(7) { time.spend(1_000) }
         assertEquals(15 * minute - 7_000, time.left)
         time.save()
-        assertEquals(15 * minute - 7_000, FeedTime(store) { today }.left)
+        assertEquals(15 * minute - 7_000, ReelsTime(store) { today }.left)
     }
 
     @Test fun `le compteur repart le lendemain`() {

@@ -8,9 +8,8 @@
     <string name="blocked">Vidéo bloquée</string>
     <string name="explore_hidden">Rien à faire défiler ici.\nLa recherche reste disponible en haut.</string>
     <string name="feed_hidden">Fil « Pour vous » masqué.\nLes stories restent en haut.</string>
-    <string name="feed_over">C\'est tout pour aujourd\'hui.\nLe fil revient demain.</string>
     <string name="feed_manual">Pour voir les suivis, touche « Pour vous » tout en haut, puis « Suivi(e) ».</string>
-    <string name="feed_open">Voir les suivis · %1$d min</string>
+    <string name="feed_open">Voir les suivis</string>
     <string name="settings_protected">Réglage protégé.\nRetire d\'abord le code dans Sans Réels.</string>
 
     <!-- Installation -->
@@ -66,14 +65,13 @@
     <string name="value_hidden">Masquée</string>
 
     <string name="what_for_you">Fil « Pour vous »</string>
-    <string name="what_following">Fil des suivis</string>
     <string name="value_hidden_m">Masqué</string>
-    <string name="value_feed">Reste %1$d min sur %2$d</string>
+    <string name="value_reels">Reste %1$d min sur %2$d</string>
 
-    <!-- Temps de fil -->
-    <string name="feed_section">Fil des suivis, par jour</string>
-    <string name="feed_none">Aucun</string>
-    <string name="feed_minutes">%1$d min</string>
+    <!-- Temps de réels -->
+    <string name="reels_section">Réels, par jour</string>
+    <string name="reels_none">Aucun</string>
+    <string name="reels_minutes">%1$d min</string>
 
     <!-- Pause et urgence -->
     <string name="pause">Faire une pause</string>

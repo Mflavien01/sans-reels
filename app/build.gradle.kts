@@ -7,8 +7,8 @@ android {
         applicationId = "app.sansreels"
         minSdk = 30 // takeScreenshot() du service d'accessibilité
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
     buildTypes {
         // Signée avec la clé de debug de la machine qui compile (~/.android/debug.keystore).

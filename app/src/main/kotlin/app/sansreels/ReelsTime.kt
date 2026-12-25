@@ -1,12 +1,12 @@
 package app.sansreels
 
 /**
- * Temps de défilement accordé chaque jour dans le fil des suivis. Pur, donc testable.
+ * Temps accordé chaque jour pour regarder des réels. Pur, donc testable.
  *
  * Le compteur ne repart de zéro que si la date avance. Avancer l'heure du téléphone consomme donc le temps du
  * lendemain, et la reculer ne rend rien.
  */
-class FeedTime(private val store: Store, private val today: () -> Long) {
+class ReelsTime(private val store: Store, private val today: () -> Long) {
     /** Temps écoulé pas encore écrit : inutile de toucher au stockage plusieurs fois par seconde. */
     private var unsaved = 0L
 
@@ -40,9 +40,9 @@ class FeedTime(private val store: Store, private val today: () -> Long) {
         const val DEFAULT_MINUTES = 15
         val CHOICES = listOf(0, 5, 15, 30, 60)
         const val SAVE_EVERY_MS = 5_000L
-        private const val MINUTES = "feed_minutes"
-        private const val DAY = "feed_day"
-        private const val USED = "feed_used"
+        private const val MINUTES = "feed_minutes" // nom de la version 1.4, gardé pour ne pas perdre le réglage
+        private const val DAY = "reels_day"
+        private const val USED = "reels_used"
     }
 }
 

@@ -20,7 +20,7 @@ class MainActivity : Activity() {
     private lateinit var footer: LinearLayout
     private lateinit var ring: Ring
     private lateinit var lock: Lock
-    private lateinit var feedTime: FeedTime
+    private lateinit var reelsTime: ReelsTime
     private val admin by lazy { getSystemService(DevicePolicyManager::class.java) }
     private val guard by lazy { UninstallGuard.component(this) }
 
@@ -41,7 +41,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lock = lock()
-        feedTime = feedTime()
+        reelsTime = reelsTime()
         ring = Ring(this)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, dp(20), dp(20)) }
         footer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), dp(12)) }
@@ -114,7 +114,7 @@ class MainActivity : Activity() {
         content.step(1, step, R.string.step_service, R.string.step_service_text)
         content.step(2, step, R.string.step_admin, R.string.step_admin_text)
         content.step(3, step, R.string.step_code, R.string.step_code_text)
-        if (step > 1) { feedChoices(); pauseRows() }
+        if (step > 1) { reelsChoices(); pauseRows() }
         when (step) {
             1 -> {
                 primary(R.string.open_settings, ::openAccessibility)
@@ -142,7 +142,7 @@ class MainActivity : Activity() {
 
     private fun unlockedScreen() {
         hero(R.drawable.ic_unlock, true, getString(R.string.unlocked_title)) { getString(R.string.unlocked_text) }
-        feedChoices()
+        reelsChoices()
         pauseRows()
         content.section(R.string.code_section)
         content.row(R.drawable.ic_unlock, R.string.remove_code, color = R.color.danger) { lock.removeCode(); render() }
@@ -158,11 +158,10 @@ class MainActivity : Activity() {
             }
         }
         content.section(R.string.what)
-        content.row(R.drawable.ic_video_off, R.string.what_reels, getString(R.string.value_blocked))
-        content.row(R.drawable.ic_video_off, R.string.what_for_you, getString(R.string.value_hidden_m))
-        content.row(R.drawable.ic_clock, R.string.what_following, feedTime.run {
-            if (minutes == 0) getString(R.string.value_hidden_m) else getString(R.string.value_feed, (left + 59_999) / 60_000, minutes)
+        content.row(R.drawable.ic_video_off, R.string.what_reels, reelsTime.run {
+            if (minutes == 0) getString(R.string.value_blocked) else getString(R.string.value_reels, (left + 59_999) / 60_000, minutes)
         })
+        content.row(R.drawable.ic_video_off, R.string.what_for_you, getString(R.string.value_hidden_m))
         content.row(R.drawable.ic_message, R.string.what_shared, getString(R.string.value_shared))
         content.row(R.drawable.ic_search, R.string.what_explore, getString(R.string.value_hidden))
         content.row(R.drawable.ic_phone, R.string.what_shorts, getString(R.string.value_blocked))
@@ -218,12 +217,12 @@ class MainActivity : Activity() {
         countdown { text().let { if (it != line.text.toString()) line.text = it } }
     }
 
-    private fun feedChoices() {
-        content.section(R.string.feed_section)
+    private fun reelsChoices() {
+        content.section(R.string.reels_section)
         content.choices(
-            FeedTime.CHOICES.map { if (it == 0) getString(R.string.feed_none) else getString(R.string.feed_minutes, it) },
-            FeedTime.CHOICES.indexOf(feedTime.minutes),
-        ) { feedTime.minutes = FeedTime.CHOICES[it]; render() }
+            ReelsTime.CHOICES.map { if (it == 0) getString(R.string.reels_none) else getString(R.string.reels_minutes, it) },
+            ReelsTime.CHOICES.indexOf(reelsTime.minutes),
+        ) { reelsTime.minutes = ReelsTime.CHOICES[it]; render() }
     }
 
     private fun pauseRows() {

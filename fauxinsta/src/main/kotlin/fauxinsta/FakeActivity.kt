@@ -160,7 +160,7 @@ class FakeActivity : Activity() {
             setTextColor(Color.WHITE); setBackgroundColor(Color.MAGENTA)
         }
         bar.visibility = if (inTab) View.VISIBLE else View.GONE
-        root.addView(viewer, 1, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = 288 })
+        root.addView(viewer, if (following != null) 2 else 1, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = 288 })
     }
 
     private fun openShort() {
