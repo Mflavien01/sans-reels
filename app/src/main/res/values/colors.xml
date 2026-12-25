@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#FFFFFF</color>
+    <color name="sheet">#FFFFFF</color>
+    <color name="ink">#0C1014</color>
+    <color name="ink_soft">#6A717A</color>
+    <color name="fill">#F0F2F5</color>
+    <color name="line">#DBDFE4</color>
+    <color name="primary">#4A5DF9</color>
+    <color name="danger">#D9263B</color>
+    <bool name="light_bars">true</bool>
+</resources>
