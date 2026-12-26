@@ -28,7 +28,7 @@ Les vidéos publiées par les comptes suivis restent visibles dans le fil des su
 
 Il faut Android 11 ou plus.
 
-1. Télécharger `sans-reels.apk` depuis la page **Releases** de ce dépôt et l'ouvrir. Play Protect peut afficher un
+1. Télécharger `sans-reels.apk` depuis la page [Releases](https://github.com/Mflavien01/sans-reels/releases/latest) et l'ouvrir. Play Protect peut afficher un
    avertissement, car l'app ne vient pas du Play Store.
 2. Ouvrir Sans Réels et activer le service d'accessibilité. Si Android répond « Accès refusé » : Paramètres →
    Applications → Sans Réels → ⋮ → **Autoriser les paramètres restreints**, puis recommencer.
@@ -57,6 +57,8 @@ réglages et le temps passé. Rien ne peut être envoyé : l'app n'a pas accès 
 
 - Une mise à jour d'Instagram peut casser le blocage (voir plus bas).
 - Repères relevés sur Instagram 459, en décembre 2026. Ceux de YouTube n'ont pas été vérifiés sur la vraie app.
+- En quittant Instagram, un cache peut rester à l'écran environ une demi-seconde.
+- Le son d'une vidéo masquée peut parfois s'entendre.
 - Les autres icônes d'Instagram ne se resserrent pas : il reste un vide à la place des Réels.
 
 ## Compiler
