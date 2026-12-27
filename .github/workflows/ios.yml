@@ -1,0 +1,49 @@
+name: iPhone
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tests
+        run: swift test
+      - name: Captures dans le simulateur
+        run: |
+          xcodebuild -project SansReels.xcodeproj -target SansReels -configuration Debug -sdk iphonesimulator \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build -quiet
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/Debug-iphonesimulator/SansReels.app
+          mkdir -p captures
+          for site in aucun instagram youtube; do
+            xcrun simctl launch --terminate-running-process "$device" app.sansreels.ios -open "$site"
+            sleep 25
+            xcrun simctl io "$device" screenshot "captures/$site.png"
+          done
+      - name: App non signée
+        run: |
+          xcodebuild -project SansReels.xcodeproj -target SansReels -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build -quiet
+          test -f build/Release-iphoneos/SansReels.app/sansreels.js
+          mkdir Payload && cp -R build/Release-iphoneos/SansReels.app Payload/
+          zip -qry SansReels.ipa Payload
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sans-reels-iphone
+          path: |
+            ios/SansReels.ipa
+            ios/captures

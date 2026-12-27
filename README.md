@@ -61,6 +61,10 @@ réglages et le temps passé. Rien ne peut être envoyé : l'app n'a pas accès 
 - Le son d'une vidéo masquée peut parfois s'entendre.
 - Les autres icônes d'Instagram ne se resserrent pas : il reste un vide à la place des Réels.
 
+## iPhone
+
+Une version iPhone est en test dans [`ios/`](ios/README.md). iOS interdit de modifier l'app Instagram : elle ouvre le site d'Instagram et celui de YouTube, sans les réels ni les Shorts. Il faut un Mac et Xcode pour l'installer.
+
 ## Compiler
 
 Avec un JDK 21 et le SDK Android 36 :

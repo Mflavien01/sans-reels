@@ -3,3 +3,8 @@ build/
 local.properties
 .kotlin/
 *.apk
+.build/
+node_modules/
+xcuserdata/
+*.ipa
+ios/WebTests/shots/
