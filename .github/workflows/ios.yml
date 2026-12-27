@@ -28,7 +28,7 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/Debug-iphonesimulator/SansReels.app
           mkdir -p captures
-          for site in aucun instagram youtube; do
+          for site in aucun instagram youtube tiktok; do
             xcrun simctl launch --terminate-running-process "$device" app.sansreels.ios -open "$site"
             sleep 25
             xcrun simctl io "$device" screenshot "captures/$site.png"

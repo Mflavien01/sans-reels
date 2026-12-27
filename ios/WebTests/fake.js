@@ -34,3 +34,20 @@ addEventListener('popstate',render);render();
 </script></body></html>`;
 
 export const login = `<!doctype html><html><body><section><main><article>Partagez des moments<button>Se connecter</button></article></main></section></body></html>`;
+
+// Mêmes adresses et mêmes « data-e2e » que tiktok.com en version ordinateur.
+export const tiktok = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{margin:0;background:#000;color:#fff}nav a{display:block;color:#fff;padding:8px}video{width:100%;height:70vh;background:#246}</style></head><body>
+<nav><a href="/search" data-e2e="nav-search">Rechercher</a><a href="/"><span data-e2e="nav-foryou">Pour toi</span></a><a href="/explore" data-e2e="nav-explore">Explorer</a>
+<a href="/following" data-e2e="nav-following">Suivis</a><button data-e2e="nav-live">LIVE</button><a href="/messages">Messages</a></nav><main></main><script>
+const main=document.querySelector('main'),video=(n)=>'<video muted loop data-n="'+n+'"></video>';
+function render(){const p=location.pathname;
+if(p==='/'||p==='/foryou'||p==='/following')main.innerHTML=video(1)+video(2);
+else if(p==='/messages')main.innerHTML='<a id="recue" href="/@ami/video/11">vidéo reçue</a>';
+else if(p==='/@ami')main.innerHTML='<a class="v" href="/@ami/video/21">21</a>';
+else if(p.includes('/video/'))main.innerHTML=video(3)+'<button id="next">suivante</button><p id="comments">commentaires</p>';
+else main.innerHTML='<p>'+p+'</p>';}
+addEventListener('popstate',render);
+document.addEventListener('click',(e)=>{const a=e.target.closest('a');if(a){e.preventDefault();history.pushState({},'',a.getAttribute('href'));render();}
+if(e.target.id==='next'){history.replaceState({},'','/@autre/video/99');render();}});render();
+</script></body></html>`;

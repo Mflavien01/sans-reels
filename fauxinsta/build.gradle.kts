@@ -15,6 +15,7 @@ android {
     flavorDimensions += "app"
     productFlavors {
         create("insta") { dimension = "app" }
+        create("tok") { dimension = "app"; applicationId = "com.zhiliaoapp.musically" }
         create("tube") { dimension = "app"; applicationId = "com.google.android.youtube" }
     }
 }

@@ -70,6 +70,7 @@ final class Browser: NSObject {
         // Sans « Version/… Safari/… », Instagram croit être dans une app et bride la page.
         configuration.applicationNameForUserAgent = "Version/18.0 Mobile/15E148 Safari/604.1"
         view = WKWebView(frame: .zero, configuration: configuration)
+        view.customUserAgent = site.userAgent
         super.init()
 
         // Monde isolé : la page ne voit ni le script, ni la liaison avec l'app.

@@ -32,6 +32,10 @@ struct SettingsView: View {
                     Section("YouTube") {
                         Toggle("Bloquer les Shorts", isOn: $model.state.hideShorts)
                     }
+                    Section("TikTok") {
+                        Toggle("Masquer « Pour toi » et Explorer", isOn: Binding(
+                            get: { model.state.hideTikTok != false }, set: { model.state.hideTikTok = $0 }))
+                    }
                     Section {
                         Toggle("Mode sommeil", isOn: $model.state.sleep.isOn)
                         if model.state.sleep.isOn {
@@ -39,7 +43,7 @@ struct SettingsView: View {
                             DatePicker("Réveil", selection: time($model.state.sleep.end), displayedComponents: .hourAndMinute)
                         }
                     } footer: {
-                        Text("Instagram et YouTube sont fermés entre ces deux heures.")
+                        Text("Instagram, YouTube et TikTok sont fermés entre ces deux heures.")
                     }
                 }
                 .disabled(!model.canEdit)
@@ -128,10 +132,11 @@ struct SettingsView: View {
 /// iOS n'autorise pas une app gratuite à en bloquer une autre : c'est Temps d'écran qui s'en charge.
 struct ScreenTimeGuide: View {
     private let steps = [
-        "Ouvre Réglages › Temps d'écran et active-le.",
-        "Dans « Limites d'apps », ajoute une limite de 1 minute pour Instagram et YouTube, et active « Bloquer à la fin de la limite ».",
-        "Dans « Contenu et confidentialité », interdis la suppression d'apps, pour que Sans Réels reste en place.",
-        "Passe le téléphone à ton proche : il choisit « Verrouiller les réglages Temps d'écran » et pose son code.",
+        "Connecte-toi d'abord à tes comptes dans Sans Réels, et vérifie que tout s'ouvre.",
+        "Supprime les vraies apps Instagram, TikTok et YouTube.",
+        "Dans Réglages › Temps d'écran, ouvre les restrictions (contenu et confidentialité, ou « Apps et sites web » sur iOS 27) et interdis d'installer des apps.",
+        "Interdis aussi la suppression d'apps, pour que Sans Réels reste en place.",
+        "Passe le téléphone à ton proche : il verrouille les réglages Temps d'écran avec son code, et met son compte Apple pour le récupérer.",
     ]
 
     var body: some View {
@@ -141,7 +146,7 @@ struct ScreenTimeGuide: View {
                     Label { Text(step) } icon: { Text("\(index + 1)").bold().foregroundStyle(Color.brand) }
                 }
             } footer: {
-                Text("Choisis bien les apps, pas les sites : bloquer instagram.com fermerait aussi Instagram dans Sans Réels. Safari reste un contournement possible.")
+                Text("N'utilise pas les limites de temps : elles bloquent aussi le site, donc Instagram dans Sans Réels. Pour installer une autre app, il faudra le code. Safari reste un contournement possible.")
             }
         }
         .navigationTitle("Bloquer les vraies apps")

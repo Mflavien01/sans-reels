@@ -34,10 +34,16 @@ class ReelsBlockerService : AccessibilityService() {
     private lateinit var shield: ReelShield
     private lateinit var exploreCover: TextCover
     private lateinit var feedCover: TextCover
+    private lateinit var tiktokCover: TextCover
     private lateinit var settingsCover: TextCover
-    private val overlays get() = listOf(iconMask, reelCover, shield, exploreCover, feedCover, settingsCover)
+    private val overlays get() = listOf(iconMask, reelCover, shield, exploreCover, feedCover, tiktokCover, settingsCover)
 
     private lateinit var reelsTime: ReelsTime
+    private lateinit var blocks: Blocks
+    /** Les blocages choisis, relus à chaque vérification. */
+    private var active = emptySet<Block>()
+    /** Un réel est ouvert et autorisé. */
+    private var reelOpen = false
     /** Dernière fois qu'un réel décompté était à l'écran ; 0 s'il n'y en a plus. */
     private var reelSeenAt = 0L
     /** On attend le menu d'Instagram pour y toucher « Suivi(e) », jusqu'à cette heure ; 0 si on n'attend rien. */
@@ -45,6 +51,9 @@ class ReelsBlockerService : AccessibilityService() {
     private var menuFailed = false
     private var feedCoveredAt = -MENU_OPENING_MS
     private var iconMaskedAt = -MENU_OPENING_MS
+
+    /** TikTok vient d'être ouvert : s'il s'ouvre sur « Pour toi », on passe une fois aux messages. */
+    private var tiktokOpening = true
 
     private var lastEvaluation = 0L
     private var retriesLeft = 0
@@ -58,9 +67,14 @@ class ReelsBlockerService : AccessibilityService() {
         shield = ReelShield(this) { performGlobalAction(GLOBAL_ACTION_BACK) }
         exploreCover = TextCover(this, R.drawable.ic_search, R.string.explore_hidden, dark = false)
         feedCover = TextCover(this, R.drawable.ic_video_off, R.string.feed_hidden, dark = false).apply { onButton(::askFollowing) }
+        tiktokCover = TextCover(this, R.drawable.ic_video_off, R.string.tiktok_hidden, dark = false).apply {
+            say(getString(R.string.tiktok_hidden), getString(R.string.tiktok_open))
+            onButton { windows.mapNotNull { it.root }.firstOrNull { it.packageName in TikTokFeed.PACKAGES }?.let(::openInbox) }
+        }
         settingsCover = TextCover(this, R.drawable.ic_lock, R.string.settings_protected, dark = false)
         lock = lock()
         reelsTime = reelsTime()
+        blocks = blocks()
         schedule(0)
     }
 
@@ -104,29 +118,32 @@ class ReelsBlockerService : AccessibilityService() {
         val roots = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
             .mapNotNull { window -> window.root?.takeIf { it.packageName in WATCHED }?.let { window to it } }
         val paused = lock.pauseLeft > 0
+        active = blocks.active
 
         protectSettings(roots)
-        val youtube = roots.firstOrNull { it.second.packageName == YOUTUBE }.takeUnless { paused }
+        val youtube = roots.firstOrNull { it.second.packageName == YOUTUBE }.takeUnless { paused || Block.SHORTS !in active }
         // Menu du titre ouvert : Android ne montre plus que lui, pas la page derrière. On laisse alors nos caches en place.
         val menu = roots.firstOrNull { it.second.isMenu() }?.second.takeUnless { paused }
         val instagram = roots.firstOrNull { it.second.packageName == INSTAGRAM && !it.second.isMenu() }.takeUnless { paused }
         val shorts = youtube?.let { (window, root) -> shortsPlayer(root, windows.above(window)) }
         act(youtubeGuard.decide(shorts != null, false, lastEvaluation), null)
+        reelOpen = false
         if (instagram == null) countReels(false)
         val reel = instagram?.let { (window, root) -> handleInstagram(root, windows.above(window)) }
-        val feed = instagram?.let { (window, root) -> feedOnScreen(root, windows.above(window)) }.takeIf { reel == null && reelSeenAt == 0L }
+        val feed = instagram?.let { (window, root) -> feedOnScreen(root, windows.above(window)) }.takeIf { reel == null && !reelOpen && Block.FOR_YOU in active }
         pickFollowing(menu)
         if (menu != null) keepCovers(menu) else handleFeed(feed)
         if (instagram != null && iconMask.shown) iconMaskedAt = lastEvaluation
         if (instagram == null && menu == null) listOf(iconMask, shield, exploreCover).forEach(Overlay::hide)
-        val web = roots.firstOrNull { it.second.packageName in WebAddress.BROWSERS }.takeUnless { paused }
+        handleTikTok(roots.firstOrNull { it.second.packageName in TikTokFeed.PACKAGES }.takeUnless { paused || Block.TIKTOK !in active }, windows)
+        val web = roots.firstOrNull { it.second.packageName in WebAddress.BROWSERS }.takeUnless { paused || Block.WEB !in active }
             ?.let { (window, root) -> blockedPage(root)?.takeUnless { windows.above(window).cover(it.centerX(), it.centerY()) } }
         act(webGuard.decide(web != null, false, lastEvaluation), null)
         (reel ?: shorts ?: web)?.let(reelCover::show) ?: reelCover.hide()
 
         when {
             // Filet de sécurité si un événement manque : nos fenêtres ne doivent jamais rester en trop.
-            reelCover.shown || settingsCover.shown || menuDeadline > 0 -> schedule(RECHECK_COVER_MS)
+            reelCover.shown || tiktokCover.shown || settingsCover.shown || menuDeadline > 0 -> schedule(RECHECK_COVER_MS)
             roots.isNotEmpty() -> schedule(RECHECK_MS)
             // Une app qui arrive au premier plan n'est pas lisible tout de suite.
             retriesLeft-- > 0 -> schedule(RETRY_MS)
@@ -181,6 +198,8 @@ class ReelsBlockerService : AccessibilityService() {
         feedCoveredAt = lastEvaluation
     }
 
+    private fun reelsAllowed() = Block.REELS !in active || reelsTime.left > 0
+
     /** Décompte le temps du jour tant qu'un réel est regardé, écran allumé. */
     private fun countReels(watching: Boolean) {
         val counting = watching && getSystemService(PowerManager::class.java).isInteractive
@@ -191,7 +210,7 @@ class ReelsBlockerService : AccessibilityService() {
 
     /** Instagram est illisible le temps que son menu s'ouvre, et nos caches ont pu être retirés : on les remet. */
     private fun keepCovers(menu: AccessibilityNodeInfo) {
-        if (reelsTime.left == 0L && (iconMask.shown || lastEvaluation - iconMaskedAt < MENU_OPENING_MS)) {
+        if (!reelsAllowed() && (iconMask.shown || lastEvaluation - iconMaskedAt < MENU_OPENING_MS)) {
             iconMaskedAt = lastEvaluation
             iconMask.restore()
         }
@@ -256,6 +275,48 @@ class ReelsBlockerService : AccessibilityService() {
         return found
     }
 
+    /** Cache « Pour toi », Explorer et LIVE sur l'accueil de TikTok. Les onglets et la barre du bas restent utilisables. */
+    private fun handleTikTok(tiktok: Pair<AccessibilityWindowInfo, AccessibilityNodeInfo>?, windows: List<AccessibilityWindowInfo>) {
+        val root = tiktok?.second
+        val screen = root?.bounds()
+        val area = screen?.let { TikTokFeed.hidden(root.labels().map { (label, _) -> label }, it.top, it.bottom) }
+            ?.let { Rect(screen.left, it.top, screen.right, it.bottom) }
+            ?.takeUnless { windows.above(tiktok.first).cover(it.centerX(), it.centerY()) }
+        if (root == null) tiktokOpening = true
+        if (root == null || area == null) {
+            tiktokCover.hide()
+            return
+        }
+        tiktokCover.show(area)
+        if (tiktokOpening) tiktokOpening = !openInbox(root)
+    }
+
+    private fun openInbox(root: AccessibilityNodeInfo): Boolean {
+        val screen = root.bounds()
+        val inbox = root.labels().firstOrNull { (label, _) -> TikTokFeed.isInbox(label, screen.top, screen.bottom) }?.second
+        return generateSequence(inbox) { it.parent }.take(MAX_PARENTS).firstOrNull { it.isClickable }
+            ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
+    /** Les textes visibles et leur vue. Un onglet peut être marqué lui-même, sur son parent direct ou sur son contenu. */
+    private fun AccessibilityNodeInfo.labels(): List<Pair<ScreenLabel, AccessibilityNodeInfo>> {
+        val found = mutableListOf<Pair<ScreenLabel, AccessibilityNodeInfo>>()
+        val queue = ArrayDeque(listOf(this to false))
+        var visited = 0
+        while (queue.isNotEmpty() && visited++ < MAX_NODES) {
+            val (node, parentSelected) = queue.removeFirst()
+            if (!node.isVisibleToUser) continue
+            val children = (0 until node.childCount).mapNotNull(node::getChild)
+            val text = (node.contentDescription ?: node.text)?.toString()
+            if (!text.isNullOrBlank()) {
+                val selected = parentSelected || node.isSelected || children.any { it.isSelected }
+                found += node.bounds().run { ScreenLabel(text, selected, top, bottom) } to node
+            }
+            children.forEach { queue += it to node.isSelected }
+        }
+        return found
+    }
+
     private fun shortsPlayer(root: AccessibilityNodeInfo, above: List<AccessibilityWindowInfo>) =
         SHORTS_IDS.firstNotNullOfOrNull { root.byId(it, YOUTUBE)?.bounds()?.takeIf { area -> area.fills(root) } }
             ?.takeUnless { above.cover(it.centerX(), it.centerY()) }
@@ -277,7 +338,7 @@ class ReelsBlockerService : AccessibilityService() {
                 continue
             }
             if (node.isEditable && node.isFocused) return null
-            blocked = blocked || listOf(node.text, node.contentDescription).any { it != null && WebAddress.isBlocked(it.toString()) }
+            blocked = blocked || listOf(node.text, node.contentDescription).any { it != null && WebAddress.isBlocked(it.toString(), active) }
             for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }
         return page.takeIf { blocked }
@@ -301,14 +362,15 @@ class ReelsBlockerService : AccessibilityService() {
         )
         // « Retour » irait à ce qui est posé devant, pas à Instagram.
         val reachable = viewer?.takeUnless { above.cover(it.centerX(), it.centerY()) }
-        if (reachable != null && shared) shield.show(reachable) else shield.hide()
-        val allowed = reelsTime.left > 0
+        if (reachable != null && shared && Block.REELS in active) shield.show(reachable) else shield.hide()
+        val allowed = reelsAllowed()
         val watching = allowed && reachable != null && !shared
-        countReels(watching)
+        reelOpen = watching
+        countReels(watching && Block.REELS in active)
         val blocked = reachable.takeUnless { shared || allowed }
         val onReelsTab = !allowed && tabSelected && !above.cover(screen.centerX(), screen.centerY())
         act(instagramGuard.decide(blocked != null, onReelsTab, lastEvaluation), root.byId("feed_tab"))
-        if (watching) exploreCover.hide() else hideExplore(root, screen, above)
+        if (watching || Block.EXPLORE !in active) exploreCover.hide() else hideExplore(root, screen, above)
         if (allowed) iconMask.hide() else maskIcon(tab, above)
         return blocked
     }
@@ -436,11 +498,12 @@ class ReelsBlockerService : AccessibilityService() {
         const val INSTAGRAM = "com.instagram.android"
         const val YOUTUBE = "com.google.android.youtube"
         val SHORTS_IDS = listOf("reel_recycler", "reel_watch_player", "reel_player_page_container")
-        val WATCHED = ProtectedPage.PACKAGES + WebAddress.BROWSERS + INSTAGRAM + YOUTUBE
+        val WATCHED = ProtectedPage.PACKAGES + WebAddress.BROWSERS + TikTokFeed.PACKAGES + INSTAGRAM + YOUTUBE
         const val THROTTLE_MS = 100L
         const val RETRIES = 10
         const val RETRY_MS = 300L
         const val MAX_NODES = 1500
+        const val MAX_PARENTS = 4
         const val RECHECK_MS = 1_000L
         const val RECHECK_COVER_MS = 200L
         const val MAX_REEL_STEP_MS = 2_000L // au-delà, le service dormait : aucun réel n'était regardé

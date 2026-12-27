@@ -39,9 +39,40 @@ extension LinearGradient {
 }
 
 extension Site {
-    var name: String { self == .instagram ? "Instagram" : "YouTube" }
-    var symbol: String { self == .instagram ? "camera.circle.fill" : "play.rectangle.fill" }
-    var home: URL { URL(string: self == .instagram ? "https://www.instagram.com/" : "https://m.youtube.com/")! }
+    var name: String {
+        switch self {
+        case .instagram: "Instagram"
+        case .youtube: "YouTube"
+        case .tiktok: "TikTok"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .instagram: "camera.circle.fill"
+        case .youtube: "play.rectangle.fill"
+        case .tiktok: "music.note.tv.fill"
+        }
+    }
+    var color: AnyShapeStyle {
+        switch self {
+        case .instagram: AnyShapeStyle(LinearGradient.story)
+        case .youtube: AnyShapeStyle(.red)
+        case .tiktok: AnyShapeStyle(.primary)
+        }
+    }
+    var home: URL {
+        switch self {
+        case .instagram: URL(string: "https://www.instagram.com/")!
+        case .youtube: URL(string: "https://m.youtube.com/")!
+        case .tiktok: URL(string: "https://www.tiktok.com/messages")!
+        }
+    }
+    /// TikTok n'a pas de messages dans sa version mobile : on lui demande celle d'un Mac.
+    var userAgent: String? {
+        self == .tiktok
+            ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+            : nil
+    }
 }
 
 /// « 45 s », « 12 min », « 1 h 05 ».

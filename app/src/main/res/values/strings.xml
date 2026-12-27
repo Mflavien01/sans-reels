@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sans Réels</string>
-    <string name="service_description">Bloque les réels d\'Instagram et les Shorts de YouTube, dans les apps et dans le navigateur, et protège son propre réglage quand un code est posé. L\'app n\'a pas accès à Internet : rien ne sort du téléphone.</string>
+    <string name="service_description">Bloque les réels d\'Instagram, les Shorts de YouTube et le fil « Pour toi » de TikTok, dans les apps et dans le navigateur, et protège son propre réglage quand un code est posé. L\'app n\'a pas accès à Internet : rien ne sort du téléphone.</string>
     <string name="admin_description">Empêche de désinstaller l\'app sur un coup de tête. Aucun autre droit n\'est demandé.</string>
 
     <!-- Par-dessus les autres apps -->
@@ -45,7 +45,7 @@
 
     <!-- États -->
     <string name="locked_title">Verrouillé</string>
-    <string name="locked_text">Les vidéos à scroller sont bloquées. Seul ton proche a le code.</string>
+    <string name="locked_text">Tes blocages sont actifs. Seul ton proche a le code.</string>
     <string name="stopped_title">Le blocage est arrêté</string>
     <string name="stopped_text">Android a coupé le service. Réactive-le dans les réglages d\'accessibilité.</string>
     <string name="unlocked_title">Déverrouillé</string>
@@ -57,14 +57,18 @@
     <string name="what">Ce qui est bloqué</string>
     <string name="what_reels">Réels Instagram</string>
     <string name="what_shared">Réel reçu en message</string>
-    <string name="what_explore">Page Explorer</string>
+    <string name="what_explore">Page Explorer d\'Instagram</string>
     <string name="what_shorts">Shorts YouTube</string>
-    <string name="what_web">Dans le navigateur</string>
+    <string name="tiktok_hidden">Fil « Pour toi » masqué.\nTes messages et les profils restent ouverts.</string>
+    <string name="tiktok_open">Ouvrir les messages</string>
+    <string name="what_tiktok">TikTok : « Pour toi », Explorer</string>
+    <string name="what_web">Aussi dans le navigateur</string>
+    <string name="value_free">En libre accès</string>
     <string name="value_blocked">Bloqués</string>
     <string name="value_shared">Un seul à la fois</string>
     <string name="value_hidden">Masquée</string>
 
-    <string name="what_for_you">Fil « Pour vous »</string>
+    <string name="what_for_you">Fil « Pour vous » d\'Instagram</string>
     <string name="value_hidden_m">Masqué</string>
     <string name="value_reels">Reste %1$d min sur %2$d</string>
 

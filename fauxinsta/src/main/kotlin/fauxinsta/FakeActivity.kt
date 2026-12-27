@@ -36,6 +36,7 @@ class FakeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (packageName == "com.zhiliaoapp.musically") return openTikTok()
         root = FrameLayout(this)
         title = TextView(this).apply { textSize = 22f; setPadding(40, 160, 40, 40) }
         val feed = LinearLayout(this).apply {
@@ -88,6 +89,44 @@ class FakeActivity : Activity() {
         root.addView(sheets)
         setContentView(root)
         select(R.id.feed_tab)
+    }
+
+    /** Faux TikTok : onglets en haut sur l'accueil seulement, barre en bas, aucun identifiant utile. */
+    private fun openTikTok() {
+        val page = FrameLayout(this)
+        fun tab(name: String, chosen: Boolean, open: () -> Unit) = TextView(this).apply {
+            text = name; textSize = 16f; gravity = Gravity.CENTER; isSelected = chosen; setTextColor(Color.WHITE)
+            setOnClickListener { open() }
+        }
+        fun feed(chosen: String) {
+            Log.i("FauxInsta", "tiktok $chosen")
+            page.removeAllViews()
+            page.setBackgroundColor(if (chosen == "Suivis") Color.BLUE else Color.MAGENTA)
+            page.addView(action("Vidéo $chosen") { Log.i("FauxInsta", "vidéo touchée") }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+            page.addView(LinearLayout(this).apply {
+                listOf("Explorer", "Suivis", "Pour toi").forEach { addView(tab(it, it == chosen) { feed(it) }, LinearLayout.LayoutParams(0, -1, 1f)) }
+            }, FrameLayout.LayoutParams(-1, 130).apply { topMargin = 100 })
+        }
+        fun other(name: String) {
+            Log.i("FauxInsta", "tiktok $name")
+            page.removeAllViews(); page.setBackgroundColor(Color.DKGRAY)
+            page.addView(TextView(this).apply { text = name; textSize = 30f; setTextColor(Color.WHITE) }, FrameLayout.LayoutParams(-2, -2).apply { topMargin = 140 })
+        }
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(LinearLayout(context).apply {
+                setBackgroundColor(Color.BLACK)
+                listOf("Accueil", "Boîte de réception", "Profil").forEach { name ->
+                    addView(FrameLayout(context).apply {
+                        contentDescription = if (name.startsWith("Bo")) "$name, 3 nouvelles notifications" else name
+                        setOnClickListener { if (name == "Accueil") feed("Pour toi") else other(name) }
+                        addView(TextView(context).apply { text = name; setTextColor(Color.WHITE) }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                    }, LinearLayout.LayoutParams(0, 150, 1f))
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 130 })
+        })
+        feed("Pour toi")
     }
 
     private fun action(label: String, block: () -> Unit) = Button(this).apply { text = label; setOnClickListener { block() } }

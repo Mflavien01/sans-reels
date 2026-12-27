@@ -60,7 +60,7 @@ struct HomeView: View {
             HStack(spacing: 14) {
                 Image(systemName: site.symbol)
                     .font(.system(size: 30))
-                    .foregroundStyle(site == .instagram ? AnyShapeStyle(LinearGradient.story) : AnyShapeStyle(.red))
+                    .foregroundStyle(site.color)
                     .frame(width: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(site.name).font(.headline)

@@ -27,6 +27,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
 
 fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -114,6 +115,27 @@ fun LinearLayout.row(icon: Int, label: Int, value: String? = null, color: Int = 
             pressable(0.98f)
             setOnClickListener { onClick() }
         }
+    }
+    addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+}
+
+/** Une ligne de liste avec un interrupteur. Toute la ligne se touche. */
+fun LinearLayout.toggle(icon: Int, label: Int, on: Boolean, onChange: (Boolean) -> Unit) {
+    val row = Switch(context).apply {
+        text = context.getString(label)
+        textSize = 16f
+        typeface = weight(400)
+        setTextColor(context.getColor(R.color.ink))
+        minimumHeight = context.dp(52)
+        val image = context.getDrawable(icon)!!.mutate().apply {
+            setTint(context.getColor(R.color.ink))
+            setBounds(0, 0, context.dp(24), context.dp(24))
+        }
+        setCompoundDrawablesRelative(image, null, null, null)
+        compoundDrawablePadding = context.dp(14)
+        background = null
+        isChecked = on
+        setOnCheckedChangeListener { _, checked -> onChange(checked) }
     }
     addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 }

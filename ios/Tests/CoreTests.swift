@@ -139,17 +139,28 @@ final class AppStateTests: XCTestCase {
 }
 
 final class AddressTests: XCTestCase {
+    /// Un téléphone déjà verrouillé doit garder son code quand TikTok arrive.
+    func testOldStateStillLoads() throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(AppState())) as? [String: Any])
+        json["hideTikTok"] = nil
+        let state = try JSONDecoder().decode(AppState.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(state, AppState())
+        XCTAssertEqual(state.rules(now: 0, day: 1)["tiktok"], false)
+    }
+
     func testLinks() {
         let cases: [(String, Address)] = [
             ("https://www.instagram.com/direct/inbox/", .allow), ("https://instagram.com/", .allow),
             ("https://m.youtube.com/watch?v=1", .allow), ("https://youtu.be/abc", .allow), ("about:blank", .allow),
+            ("https://www.tiktok.com/messages", .allow), ("https://vm.tiktok.com/ZN1/", .allow),
             ("https://accounts.google.com/v3/signin", .allow), ("https://consent.google.co.uk/m", .allow),
             ("https://m.facebook.com/login.php", .allow), ("https://www.facebook.com/v19.0/dialog/oauth", .allow),
             ("https://www.facebook.com/reel/123", .external), ("https://www.facebook.com/loginfake", .external),
             ("https://l.instagram.com/?u=https%3A%2F%2Fexemple.fr", .external), ("https://www.youtube.com/redirect?q=x", .external),
+            ("https://www.tiktok.com/link/v2?target=x", .external), ("https://faux-tiktok.com/", .external),
             ("https://instagram.com.exemple.fr/", .external), ("https://fauxinstagram.com/", .external),
             ("https://accounts.google.exemple.fr/", .external), ("mailto:a@b.fr", .external),
-            ("https://applink.instagram.com/reel/1", .block), ("instagram://app", .block), ("vnd.youtube://1", .block), ("javascript:alert(1)", .block),
+            ("https://applink.instagram.com/reel/1", .block), ("instagram://app", .block), ("vnd.youtube://1", .block), ("snssdk1180://feed", .block), ("https://tiktok.onelink.me/x", .block), ("javascript:alert(1)", .block),
         ]
         for (url, expected) in cases { XCTAssertEqual(Address.decide(URL(string: url)!), expected, url) }
     }

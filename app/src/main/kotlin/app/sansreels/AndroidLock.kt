@@ -15,6 +15,7 @@ private fun Context.store(): Store {
     }
 }
 
+fun Context.blocks() = Blocks(store())
 fun Context.reelsTime() = ReelsTime(store()) { LocalDate.now().toEpochDay() }
 
 /** Le verrou, branché sur le stockage et l'horloge du téléphone. */

@@ -1,7 +1,7 @@
 import Foundation
 
 enum Site: String, CaseIterable, Identifiable {
-    case instagram, youtube
+    case instagram, youtube, tiktok
     var id: String { rawValue }
 }
 
@@ -66,6 +66,7 @@ struct AppState: Codable, Equatable {
     var hideForYou = true
     var hideExplore = true
     var hideShorts = true
+    var hideTikTok: Bool?
 
     /// Ce que `sansreels.js` a le droit de montrer.
     func rules(now: Int, day: Int) -> [String: Bool] {
@@ -75,6 +76,7 @@ struct AppState: Codable, Equatable {
             "forYou": free || !hideForYou,
             "explore": free || !hideExplore,
             "shorts": free || !hideShorts,
+            "tiktok": free || hideTikTok == false,
         ]
     }
 

@@ -19,6 +19,8 @@ enum Address: Equatable {
         if host.isPart(of: "instagram.com") { return .allow }
         if host.isPart(of: "youtube.com") { return path == "/redirect" ? .external : .allow }
         if host == "youtu.be" { return .allow }
+        if host.isPart(of: "tiktok.com") { return path.hasPrefix("/link/") ? .external : .allow }
+        if host.isPart(of: "onelink.me") { return .block } // « Ouvrir dans l'app » de TikTok.
 
         // Connexion et consentement seulement : le reste de Facebook et de Google s'ouvre dans Safari.
         if host.isPart(of: "facebook.com") {

@@ -1,14 +1,15 @@
-// Injecté dans les sites mobiles d'Instagram et de YouTube avant leur chargement.
+// Injecté dans les sites mobiles d'Instagram, YouTube et TikTok avant leur chargement.
 //
 // Les classes CSS d'Instagram changent sans arrêt : on ne se fie qu'aux adresses et aux balises.
 // Le temps, le code et les réglages sont tenus par l'app. Ce script lui dit ce qui est à l'écran, elle répond
-// ce qui est ouvert : { reels, forYou, explore, shorts }.
+// ce qui est ouvert : { reels, forYou, explore, shorts, tiktok }.
 (() => {
   if (window.__sansReels) return;
   window.__sansReels = true;
 
   const site = /(^|\.)instagram\.com$/.test(location.hostname) ? 'instagram'
-    : /(^|\.)youtube\.com$/.test(location.hostname) ? 'youtube' : null;
+    : /(^|\.)youtube\.com$/.test(location.hostname) ? 'youtube'
+    : /(^|\.)tiktok\.com$/.test(location.hostname) ? 'tiktok' : null;
   if (!site) return;
 
   // Le script peut démarrer avant la balise <html> : la racine est relue à chaque passage.
@@ -23,11 +24,18 @@
     'a[href^="/shorts/"]',
   ].join(', ');
 
+  // TikTok : tout ce qui défile sans fin. Messages, suivis, recherche et profils restent ouverts.
+  const FEED = /^\/(foryou|explore|discover|trending|shortdrama|live|tag|music|channel|topics)?(\/|$)/;
+  const FEED_LINKS = ['foryou', 'explore', 'short-drama', 'live'].flatMap((name) => [
+    `[data-e2e="nav-${name}"]`, `:is(a, button, [role="button"]):has([data-e2e="nav-${name}"])`,
+  ]).join(', ');
+
   const CSS = `
     html { --sans-reels: 1 }
     html[data-sr-home] ${POST}, html[data-sr-explore] ${GRID} { visibility: hidden !important }
     html[data-sr-tab] ${TAB}, [data-sr-gone], a[href*="//applink.instagram.com"] { display: none !important }
     html[data-sr-shorts] :is(${SHORTS}) { display: none !important }
+    html[data-sr-feed] :is(${FEED_LINKS}) { display: none !important }
     html[data-sr-cover] body { visibility: hidden !important }
     [data-sr-lock], [data-sr-solo] { overflow-y: hidden !important }
     [data-sr-wide] { width: 100vw !important; min-width: 100vw !important; max-width: none !important;
@@ -36,6 +44,7 @@
     #sans-reels { position: fixed; left: 0; right: 0; z-index: 9; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 16px; padding: 24px; box-sizing: border-box;
       text-align: center; font: 15px/1.45 -apple-system, system-ui, sans-serif; touch-action: none }
+    html[data-sr-cover] #sans-reels { visibility: visible }
     #sans-reels[hidden] { display: none }
     #sans-reels p { margin: 0; white-space: pre-line; opacity: .7 }
     #sans-reels button { border: 0; border-radius: 12px; padding: 12px 22px; background: #4a5df9; color: #fff;
@@ -72,6 +81,10 @@
   function page() {
     const path = location.pathname;
     if (site === 'youtube') return path.startsWith('/shorts') ? { kind: 'short' } : { kind: 'other' };
+    if (site === 'tiktok') {
+      const video = path.match(/^\/@[^/]+\/(?:video|photo)\/(\d+)/);
+      return video ? { kind: 'video', id: video[1] } : { kind: FEED.test(path) ? 'feed' : 'other' };
+    }
     if (/^\/reels\/?$/.test(path)) return { kind: 'reel' };
     const reel = path.match(/^\/(?:[\w.]+\/)?reels?\/([\w-]+)/);
     if (reel) return { kind: 'reel', id: reel[1] };
@@ -83,11 +96,22 @@
     return { kind: 'other' };
   }
 
+  /** Page où revenir : jamais un fil caché ni l'écran de connexion, qui renverraient aussitôt ailleurs. */
+  function remember(here) {
+    if (here.kind !== 'feed' && !location.pathname.startsWith('/login')) memory.set('back', location.pathname + location.search);
+    memory.set('shared', null);
+  }
+
+  /** TikTok : la vidéo choisie est autorisée, pas celle qui s'enchaîne derrière. */
+  function isChosen(here) {
+    if (memory.get('shared') === null) memory.set('shared', here.id);
+    return memory.get('shared') === here.id;
+  }
+
   /** Réel ouvert depuis une conversation : lui seul est autorisé, pas le suivant. */
   function isShared(here) {
     if (here.kind !== 'reel') {
-      memory.set('back', location.pathname + location.search);
-      memory.set('shared', null);
+      remember(here);
       return false;
     }
     if (memory.get('shared') === null) {
@@ -164,27 +188,33 @@
       const allowed = isShared(here) || (here.kind === 'reel' ? open?.reels : open?.shorts);
       root.toggleAttribute('data-sr-cover', !allowed);
       if (!allowed && open) return leave();
+    } else if (here.kind === 'video') {
+      const allowed = isChosen(here) || open?.tiktok;
+      root.toggleAttribute('data-sr-cover', !allowed);
+      if (!allowed && open) return leave();
     } else {
-      isShared(here);
-      root.toggleAttribute('data-sr-cover', false);
+      remember(here);
+      root.toggleAttribute('data-sr-cover', here.kind === 'feed' && !open?.tiktok);
     }
     if (site === 'instagram') holdSolo();
 
     root.toggleAttribute('data-sr-tab', !open?.reels);
     root.toggleAttribute('data-sr-shorts', !open?.shorts);
+    root.toggleAttribute('data-sr-feed', !open?.tiktok);
     root.toggleAttribute('data-sr-home', here.kind === 'home' && !open?.forYou);
     root.toggleAttribute('data-sr-explore', here.kind === 'explore' && !open?.explore);
     if (site === 'instagram' && document.body) {
       closeTabGap();
       showPanel(here);
     }
+    if (site === 'tiktok' && document.body) showFeedPanel();
     document.querySelectorAll('video').forEach(silence);
   }
 
   function leave() {
     leaving = true;
     document.querySelectorAll('video').forEach(silence);
-    location.replace(memory.get('back') ?? '/');
+    location.replace(memory.get('back') ?? (site === 'tiktok' ? '/messages' : '/'));
   }
 
   /** Une vidéo cachée ne doit pas continuer à jouer son son. */
@@ -205,6 +235,33 @@
     }
   }
 
+  function placePanel(buttons) {
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'sans-reels';
+      panel.append(document.createElement('p'), ...buttons.map(([label, target]) => {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.addEventListener('click', () => location.assign(target));
+        return button;
+      }));
+      panel.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    }
+    if (!panel.isConnected) document.body.append(panel);
+  }
+
+  /** TikTok : le fil entier est remplacé par deux portes de sortie. Pas de renvoi automatique, qui pourrait tourner en rond. */
+  function showFeedPanel() {
+    if (page().kind !== 'feed' || open?.tiktok) {
+      if (panel) panel.hidden = true;
+      return;
+    }
+    placePanel([['Ouvrir les messages', '/messages'], ['Voir les suivis', '/following']]);
+    panel.firstChild.textContent = 'Fil « Pour toi » masqué.\nMessages, suivis et profils restent ouverts.';
+    panel.style.inset = '0';
+    paintPanel();
+  }
+
   function showPanel(here) {
     const selector = root.hasAttribute('data-sr-home') ? POST : root.hasAttribute('data-sr-explore') ? GRID : null;
     const first = selector && [...document.querySelectorAll(selector)].find((e) => e.getBoundingClientRect().height > 0);
@@ -223,23 +280,17 @@
     }
     if (scroller.scrollTop) scroller.scrollTop = 0;
 
-    if (!panel) {
-      panel = document.createElement('div');
-      panel.id = 'sans-reels';
-      const text = document.createElement('p');
-      const button = document.createElement('button');
-      button.textContent = 'Voir les suivis';
-      button.addEventListener('click', () => location.assign('/?variant=following'));
-      panel.append(text, button);
-      panel.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-    }
-    if (!panel.isConnected) document.body.append(panel);
+    placePanel([['Voir les suivis', '/?variant=following']]);
     panel.firstChild.textContent = here.kind === 'home'
       ? 'Fil « Pour vous » masqué.\nLes stories restent en haut.'
       : 'Rien à faire défiler ici.\nLa recherche reste disponible en haut.';
     panel.lastChild.hidden = here.kind !== 'home';
     panel.style.top = Math.max(0, first.getBoundingClientRect().top) + 'px';
     panel.style.bottom = barHeight() + 'px';
+    paintPanel();
+  }
+
+  function paintPanel() {
     const background = getComputedStyle(document.body).backgroundColor;
     const [r, g, b, a = 1] = (background.match(/[\d.]+/g) ?? [255, 255, 255]).map(Number);
     panel.style.background = a ? `rgb(${r}, ${g}, ${b})` : '#fff';

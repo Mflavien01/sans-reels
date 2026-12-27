@@ -1,8 +1,8 @@
-// node test.mjs [webkit|chromium] : règles d'Instagram sur le faux site.
+// node test.mjs [webkit|chromium] : règles d'Instagram et de TikTok sur les faux sites.
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { instagram, login } from './fake.js';
+import { instagram, login, tiktok } from './fake.js';
 
 const require = createRequire(process.env.PLAYWRIGHT_DIR ? process.env.PLAYWRIGHT_DIR + '/' : import.meta.url);
 const playwright = require('playwright');
@@ -12,10 +12,10 @@ const shots = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 
 const browser = await playwright[engine].launch();
-const CLOSED = { reels: false, forYou: false, explore: false, shorts: false };
+const CLOSED = { reels: false, forYou: false, explore: false, shorts: false, tiktok: false };
 let failed = 0;
 
-async function test(name, run, { rules = CLOSED, html = instagram, colorScheme = 'light' } = {}) {
+async function test(name, run, { rules = CLOSED, html = instagram, origin = 'https://www.instagram.com', colorScheme = 'light' } = {}) {
   const context = await browser.newContext({ ...playwright.devices['iPhone 15'], colorScheme });
   const asked = [];
   const app = { rules, asked };
@@ -26,7 +26,7 @@ async function test(name, run, { rules = CLOSED, html = instagram, colorScheme =
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  const go = async (path) => { await page.goto('https://www.instagram.com' + path); await page.waitForTimeout(700); };
+  const go = async (path) => { await page.goto(origin + path); await page.waitForTimeout(700); };
   const visible = (sel) => page.locator(sel).first().evaluate((e) => {
     const s = getComputedStyle(e), b = e.getBoundingClientRect();
     return s.visibility === 'visible' && b.width > 0 && b.height > 0;
@@ -237,6 +237,72 @@ await test('écran de connexion : jamais caché', async ({ page, go, visible }) 
   assert.equal(await visible('button'), true);
   assert.equal(await page.locator('#sans-reels').count(), 0);
 }, { html: login });
+
+const onTikTok = { html: tiktok, origin: 'https://www.tiktok.com' };
+
+for (const feed of ['/', '/foryou', '/explore', '/tag/chat', '/live']) {
+  await test(`TikTok : ${feed} masqué`, async ({ page, go, visible, path }) => {
+    await go(feed);
+    assert.equal(await visible('main'), false);
+    assert.equal(await visible('#sans-reels'), true);
+    assert.equal(path(), feed);
+    if (feed === '/') {
+      assert.equal(await page.locator('video').first().evaluate((v) => v.paused), true);
+      await page.screenshot({ path: shots + 'tiktok.png' });
+    }
+  }, onTikTok);
+}
+
+await test('TikTok : le panneau mène aux messages, puis aux suivis', async ({ page, go, visible, wait, path }) => {
+  await go('/');
+  await page.locator('#sans-reels button').first().click();
+  await wait();
+  assert.equal(path(), '/messages');
+  assert.equal(await visible('#recue'), true);
+  assert.equal(await page.locator('#sans-reels').count(), 0);
+  await go('/');
+  await page.locator('#sans-reels button').last().click();
+  await wait();
+  assert.equal(path(), '/following');
+  assert.equal(await visible('video'), true);
+}, onTikTok);
+
+await test('TikTok : entrées des fils retirées du menu, les autres restent', async ({ go, visible }) => {
+  await go('/messages');
+  assert.equal(await visible('a[href="/"]'), false);
+  assert.equal(await visible('[data-e2e="nav-explore"]'), false);
+  assert.equal(await visible('[data-e2e="nav-live"]'), false);
+  assert.equal(await visible('[data-e2e="nav-search"]'), true);
+  assert.equal(await visible('[data-e2e="nav-following"]'), true);
+}, onTikTok);
+
+for (const [from, link] of [['/messages', '#recue'], ['/@ami', '.v']]) {
+  await test(`TikTok : vidéo choisie depuis ${from}, pas la suivante`, async ({ page, go, visible, wait, path }) => {
+    await go(from);
+    await page.locator(link).click();
+    await wait();
+    assert.match(path(), /^\/@ami\/video/);
+    assert.equal(await visible('video'), true);
+    assert.equal(await visible('#comments'), true);
+    await page.locator('#next').click();
+    await wait(1500);
+    assert.equal(path(), from);
+  }, onTikTok);
+}
+
+await test('TikTok : pas de boucle après la connexion', async ({ page, go, wait, path, visible }) => {
+  await go('/login');
+  await go('/');
+  await wait(1500);
+  assert.equal(path(), '/');
+  assert.equal(await visible('#sans-reels'), true);
+}, onTikTok);
+
+await test('TikTok : tout est rendu en pause', async ({ go, visible }) => {
+  await go('/');
+  assert.equal(await visible('video'), true);
+  assert.equal(await visible('[data-e2e="nav-explore"]'), true);
+}, { ...onTikTok, rules: { ...CLOSED, tiktok: true } });
 
 await browser.close();
 console.log(failed ? `${failed} échec(s)` : `Tout passe (${engine})`);
